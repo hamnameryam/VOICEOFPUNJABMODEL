@@ -22,7 +22,11 @@ const $ = id => document.getElementById(id);
 async function post(url, body) {
   const res = await fetch(url, {method: "POST", body});
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Error(typeof data.detail === "string" ? data.detail : "Please check all fields");
+  if (!res.ok) throw Error(
+    typeof data.detail === "string" ? data.detail :
+    res.status === 422 ? "Please check all fields" :
+    "Server error. Please try again later."
+  );
   return data;
 }
 const form = o => { const d = new FormData(); for (const k in o) d.append(k, o[k]); return d; };
