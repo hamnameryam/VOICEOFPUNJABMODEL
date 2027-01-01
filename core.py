@@ -1,4 +1,4 @@
-import os, json, time, hmac, hashlib, secrets, smtplib, base64, math
+import os, json, time, ssl, hmac, hashlib, secrets, smtplib, base64, math
 from email.message import EmailMessage
 import urllib.request
 import cloudinary.uploader
@@ -74,12 +74,22 @@ def valid_token(email, token):
     return exp.isdigit() and int(exp) > time.time() and hmac.compare_digest(sig.encode(), sign(f"{email}|{exp}").encode())
 
 def send_mail(to, subject, body):
+    user = os.getenv("GMAIL_USER", admin_email()).strip()
+    password = "".join(os.environ["GMAIL_APP_PASSWORD"].split())
     m = EmailMessage()
-    m["From"], m["To"], m["Subject"] = os.getenv("GMAIL_USER", admin_email()), to, subject
+    m["From"], m["To"], m["Subject"] = user, to, subject
     m.set_content(body)
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15) as s:
-        s.login(os.getenv("GMAIL_USER", admin_email()), os.environ["GMAIL_APP_PASSWORD"])
-        s.send_message(m)
+    for attempt in range(3):
+        try:
+            with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as s:
+                s.starttls(context=ssl.create_default_context())
+                s.login(user, password)
+                s.send_message(m)
+            return
+        except (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, TimeoutError):
+            if attempt == 2:
+                raise
+            time.sleep(2)
 
 STATUS_NOTE = {"Forwarded": "It has been forwarded to the concerned department.",
                "Received": "We have received it and it will be forwarded to the department.",
