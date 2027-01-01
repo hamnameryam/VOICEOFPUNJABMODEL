@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-multipart
+email-validator
+cloudinary
+mcp>=1.12,<2
+langgraph
+langchain-mcp-adapters
+langchain-google-genai
