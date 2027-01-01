@@ -16,6 +16,8 @@ async def lifespan(app):
         yield
 
 app = FastAPI(title="Voice of Punjab", lifespan=lifespan)
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.mount("/mcp", mcp_app)
 Category = Enum("Category", {c: c for c in core.CATEGORIES}, type=str)
 OTP_HEADER = ["email", "hash", "expires", "tries"]
