@@ -62,14 +62,32 @@ $("ask").onclick = async () => {
 </script>"""
 
 STAFF = HEAD + """<title>Staff and review</title><h2>Staff and reviewer</h2>
-<input id="key" type="password" placeholder="Staff key"><button onclick="load()">Load</button><div id="list"></div>
+<input id="key" type="password" placeholder="Staff key"><button onclick="load()">Load</button><div id="map" style="height:360px"></div><div id="list"></div>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const head = () => ({"X-Staff-Key": key.value});
 const el = (tag, text) => Object.assign(document.createElement(tag), {textContent: text || ""});
 async function load() {
   const res = await fetch("/staff/complaints", {headers: head()});
   if (!res.ok) return list.textContent = "Invalid key or server error";
-  list.replaceChildren(...(await res.json()).map(card));
+  const items = await res.json();
+  list.replaceChildren(...items.map(card));
+  draw(items);
+}
+let board, pins;
+function draw(items) {
+  if (!board) {
+    board = L.map("map").setView([31.17, 72.7], 6);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {attribution: "&copy; OpenStreetMap contributors"}).addTo(board);
+    pins = L.layerGroup().addTo(board);
+  }
+  pins.clearLayers();
+  const colour = {"Done": "green", "Rejected": "gray", "In process": "orange", "Pending review": "purple"};
+  for (const c of items)
+    L.circleMarker([c.lat, c.lon], {radius: 8, color: colour[c.status] || "red"})
+      .bindPopup(el("b", `${c.id}: ${c.category} (${c.status})`)).addTo(pins);
+  if (items.length) board.fitBounds(items.map(c => [c.lat, c.lon]), {maxZoom: 15});
 }
 function card(c) {
   const box = el("div"), img = el("img"), map = el("a", "Map");

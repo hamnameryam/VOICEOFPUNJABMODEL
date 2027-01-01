@@ -81,10 +81,31 @@ def send_mail(to, subject, body):
         s.login(os.getenv("GMAIL_USER", admin_email()), os.environ["GMAIL_APP_PASSWORD"])
         s.send_message(m)
 
+STATUS_NOTE = {"Forwarded": "It has been forwarded to the concerned department.",
+               "Received": "We have received it and it will be forwarded to the department.",
+               "Pending review": "Our team will review the photo before forwarding it.",
+               "In process": "The department has started working on it.",
+               "Done": "The department has marked the work as completed.",
+               "Rejected": "It could not be accepted. You may file it again with a clear photo and details."}
+
+def compose(row):
+    """Agent-written body, with a fixed fallback if Gemini is unavailable."""
+    note = STATUS_NOTE.get(row["status"], "")
+    try:
+        q = ("You are the Voice of Punjab agent. Write a short, polite email body (3-4 sentences, plain text) "
+             "to a citizen about their complaint. No greeting, no sign-off, and no promises or dates that are not given.\n"
+             f"Tracking ID: {row['id']}\nCategory: {row['category']}\nStatus: {row['status']}\nMeaning: {note}")
+        text = str(llm().invoke(q).text).strip()
+    except Exception as e:
+        print("draft failed:", e)
+        text = ""
+    if str(row["id"]) not in text:
+        text = f"Your complaint {row['id']} ({row['category']}) is now: {row['status']}. {note}"
+    return f"Dear {row['name']},\n\n{text}\n\nRegards,\nVoice of Punjab"
+
 def notify(row):
     try:
-        send_mail(row["email"], f"Complaint {row['id']}: {row['status']}",
-                  f"Your {row['category']} complaint is now: {row['status']}.")
+        send_mail(row["email"], f"Voice of Punjab: complaint {row['id']} is {row['status']}", compose(row))
         return True
     except Exception as e:
         print("mail failed:", e)
